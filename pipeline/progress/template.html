@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<!--
+  A2-CBS Project Progress Dashboard - TEMPLATE
+  ---------------------------------------------
+  Do not edit pipeline/progress.html by hand: it is regenerated from this
+  template by progress/build_progress_page.py after every pipeline step.
+  The line containing STATE_JSON below is replaced with the live project state.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2-CBS · Project Progress</title>
+<style>
+  /* ------------------------------------------------------------ theme */
+  :root{
+    --bg:#f5f7fa; --card:#fff; --ink:#1b2430; --muted:#5d6b7a; --line:#e3e8ee;
+    --ocean:#0b4f6c; --ocean2:#127ea8; --coral:#ff7f50;
+    --done:#1f9d55; --ready:#1f6fd1; --failed:#d64545; --blocked:#e08a00; --waiting:#8a7d00; --planned:#9aa5b1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 24px 60px}
+  h2{font-size:1.3rem;margin:40px 0 6px;color:var(--ocean)}
+  h2 small{font-weight:400;color:var(--muted);font-size:.9rem;margin-left:8px}
+  .sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f0f4f8;font-weight:600;color:#344050}
+  code{background:#eef2f6;padding:1px 5px;border-radius:4px;font-size:.85em}
+
+  /* ------------------------------------------------------------ hero */
+  .hero{background:linear-gradient(135deg,var(--ocean),var(--ocean2) 60%,#1aa3a3);color:#fff;padding:36px 0 30px}
+  .hero .tag{display:inline-block;background:rgba(255,255,255,.18);padding:3px 10px;border-radius:20px;font-size:.8rem;letter-spacing:.5px}
+  .hero h1{margin:10px 0 4px;font-size:1.75rem;line-height:1.25}
+  .hero .th{opacity:.9;font-size:1.02rem}
+  .hero .meta{opacity:.8;font-size:.85rem;margin-top:10px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:-22px}
+  .kpi{background:#fff;border-radius:12px;padding:14px 16px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(15,40,70,.07)}
+  .kpi .v{font-size:1.7rem;font-weight:700}
+  .kpi .l{color:var(--muted);font-size:.82rem}
+  .bar{height:12px;background:#e6ecf2;border-radius:8px;overflow:hidden;margin-top:8px}
+  .bar>span{display:block;height:100%;background:linear-gradient(90deg,var(--done),#4cc38a)}
+
+  /* ------------------------------------------------------------ badges */
+  .badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:.75rem;font-weight:600;color:#fff;white-space:nowrap}
+  .s-done{background:var(--done)} .s-ready{background:var(--ready)} .s-failed{background:var(--failed)}
+  .s-blocked{background:var(--blocked)} .s-waiting{background:var(--waiting)} .s-planned{background:var(--planned)}
+  .sev-blocker{background:var(--failed)} .sev-warning{background:var(--blocked)} .sev-info{background:var(--planned)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--muted);margin:6px 0 14px}
+
+  /* ------------------------------------------------------------ roadmap */
+  .roadmap{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+  .phase{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .phase h4{margin:0 0 2px;font-size:.85rem;color:var(--ocean)}
+  .phase .pth{font-size:.75rem;color:var(--muted);margin-bottom:8px}
+  .chip{display:block;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:.76rem;color:#fff;text-decoration:none;line-height:1.25}
+  .chip b{display:block;font-size:.72rem;opacity:.9}
+  .chip.current{outline:3px solid var(--coral);outline-offset:1px}
+
+  /* ------------------------------------------------------------ steps */
+  details.step{background:#fff;border:1px solid var(--line);border-left:6px solid var(--planned);border-radius:10px;margin-bottom:10px}
+  details.step[data-s=done]{border-left-color:var(--done)} details.step[data-s=ready]{border-left-color:var(--ready)}
+  details.step[data-s=failed]{border-left-color:var(--failed)} details.step[data-s=blocked]{border-left-color:var(--blocked)}
+  details.step[data-s=waiting]{border-left-color:var(--waiting)}
+  details.step summary{cursor:pointer;padding:12px 16px;display:flex;gap:12px;align-items:center;list-style:none}
+  details.step summary::-webkit-details-marker{display:none}
+  .sid{font-family:Consolas,monospace;font-weight:700;color:var(--ocean);min-width:38px}
+  .stitle{flex:1} .stitle small{display:block;color:var(--muted)}
+  .sbody{padding:4px 18px 16px;display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:.88rem}
+  .sbody h5{margin:8px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+  .sbody ul{margin:0;padding-left:18px}
+  .ok{color:var(--done);font-weight:600} .no{color:var(--failed);font-weight:600} .opt{color:var(--blocked);font-weight:600}
+  .full{grid-column:1/-1}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  footer{color:var(--muted);font-size:.8rem;margin-top:40px;text-align:center}
+  @media (max-width:900px){.roadmap{grid-template-columns:repeat(2,1fr)}.sbody,.two{grid-template-columns:1fr}}
+  @media print{
+    body{background:#fff} .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    details.step{break-inside:avoid} details.step:not([open]) .sbody{display:grid}
+    .chip,.badge,.bar>span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap" id="hero"></div></div>
+<div class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Pipeline Roadmap <small>แผนผังขั้นตอนทั้งหมด</small></h2>
+  <p class="sub">Phases follow the training pipeline of the workflow document (steps 1–6) followed by deployment. The outlined step is the current focus.</p>
+  <div class="legend" id="legend"></div>
+  <div class="roadmap" id="roadmap"></div>
+
+  <h2>Missing Data &amp; Blockers <small>ข้อมูล/สิ่งที่ยังขาด</small></h2>
+  <p class="sub">Detected automatically by scanning the data folders and step reports. <b>Blocker</b> = the step cannot run; <b>Warning</b> = runs, but results are limited; <b>Info</b> = recommendation.</p>
+  <div class="card" id="missing"></div>
+
+  <h2>Data Sources <small>แหล่งข้อมูล (ขั้นที่ 1 ของเอกสาร)</small></h2>
+  <div class="card" id="sources"></div>
+
+  <h2>Step Details <small>รายละเอียดแต่ละขั้นตอน</small></h2>
+  <p class="sub">Click a step to expand: objective, methods, required inputs (live check), outputs, results reported in the document, and the latest run.</p>
+  <div id="steps"></div>
+
+  <h2>Results to Reproduce <small>ผลลัพธ์ที่เอกสารรายงานไว้ เทียบกับผลที่ Pipeline ทำซ้ำได้</small></h2>
+  <div class="card" id="baselines"></div>
+
+  <div class="two">
+    <div>
+      <h2>Known Limitations <small>ข้อจำกัดที่ต้องแก้</small></h2>
+      <div class="card" id="limits"></div>
+    </div>
+    <div>
+      <h2>Environment <small>สภาพแวดล้อม</small></h2>
+      <div class="card" id="env"></div>
+    </div>
+  </div>
+
+  <h2>Run History <small>ประวัติการรัน</small></h2>
+  <div class="card" id="history"></div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const S = /*__STATE_JSON__*/null;
+
+/* ---------------------------------------------------------------- helpers */
+const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LABEL = {done:"Done",ready:"Ready to run",failed:"Failed",blocked:"Blocked – missing data",waiting:"Waiting for previous step",planned:"Planned – not built yet"};
+const LABEL_TH = {done:"เสร็จแล้ว",ready:"พร้อมรัน",failed:"ล้มเหลว",blocked:"ขาดข้อมูล",waiting:"รอขั้นก่อนหน้า",planned:"ยังไม่ได้สร้าง"};
+const badge = s => `<span class="badge s-${s}">${LABEL[s]}</span>`;
+const $ = id => document.getElementById(id);
+const table = (head, rows) => `<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+
+/* ---------------------------------------------------------------- hero + KPIs */
+const P = S.project;
+$("hero").innerHTML = `
+  <span class="tag">${esc(P.name)} · PROJECT PROGRESS DASHBOARD</span>
+  <h1>${esc(P.title_en)}</h1>
+  <div class="th">${esc(P.title_th)}</div>
+  <div class="meta">Target taxon: <i>${esc(P.target_taxon)}</i> · Source document: <code style="background:rgba(255,255,255,.2);color:#fff">${esc(P.workflow_doc)}</code> · Generated ${esc(S.generated_at)}</div>`;
+
+const cur = S.steps.find(s => s.id === S.current_step);
+const blockers = S.missing.filter(m => m.severity === "blocker").length;
+const built = S.steps.filter(s => s.script_exists).length;
+$("kpis").innerHTML = `
+  <div class="kpi"><div class="v">${S.percent}%</div><div class="l">Overall completion · ${S.done}/${S.total} steps</div><div class="bar"><span style="width:${S.percent}%"></span></div></div>
+  <div class="kpi"><div class="v">${cur ? esc(cur.id) : "✓"}</div><div class="l">Current step · ${cur ? esc(cur.title) : "all done"}</div></div>
+  <div class="kpi"><div class="v">${built}/${S.total}</div><div class="l">Step scripts implemented</div></div>
+  <div class="kpi"><div class="v" style="color:${blockers?'var(--failed)':'var(--done)'}">${blockers}</div><div class="l">Blocking data gaps · ${S.missing.length} items total</div></div>`;
+
+/* ---------------------------------------------------------------- roadmap */
+$("legend").innerHTML = Object.keys(LABEL).map(k => `<span>${badge(k)} ${LABEL_TH[k]}</span>`).join("");
+$("roadmap").innerHTML = S.phases.map(ph => {
+  const chips = S.steps.filter(s => s.phase === ph.id).map(s =>
+    `<a href="#step-${s.id}" class="chip s-${s.status} ${s.id===S.current_step?'current':''}" title="${LABEL[s.status]}"><b>${s.id} · ${LABEL[s.status]}</b>${esc(s.title)}</a>`).join("");
+  return `<div class="phase"><h4>${esc(ph.name)}</h4><div class="pth">${esc(ph.name_th)}</div>${chips}</div>`;
+}).join("");
+
+/* ---------------------------------------------------------------- missing */
+$("missing").innerHTML = S.missing.length ? table(
+  ["Severity","Step","What is missing","Where","Why it matters","How to resolve"],
+  S.missing.map(m => `<tr><td><span class="badge sev-${m.severity}">${m.severity}</span></td><td><a href="#step-${m.step}">${esc(m.step)}</a></td>
+    <td><b>${esc(m.what)}</b>${m.found!==undefined?`<br><small>found ${m.found} / need ${m.need}</small>`:""}</td>
+    <td><code>${esc(m.where)}</code></td><td>${esc(m.why)}</td><td>${esc(m.fix)}</td></tr>`)
+) : "<p class='ok'>Nothing missing for the steps built so far.</p>";
+
+/* ---------------------------------------------------------------- sources */
+const T = S.targets || {};
+$("sources").innerHTML = table(
+  ["Source","Folder","Status in document","Images found","Required"],
+  S.sources.map(s => `<tr><td><b>${esc(s.label)}</b></td><td><code>${esc(s.path)}</code></td><td>${esc(s.status_in_doc)}</td>
+    <td class="${s.count? 'ok':'no'}">${s.count}</td><td>${s.required?"Yes":"Optional"}</td></tr>`)
+) + `<p class="sub" style="margin-top:10px">Planning targets (params.yaml → <code>targets</code>): ≥ ${T.min_total_images} images in total, ≥ ${T.min_images_per_grade} per grade (G${(T.grades||[]).join(", G")}), holdout accuracy ≥ ${Math.round((T.target_holdout_accuracy||0)*100)}%.</p>`;
+
+/* ---------------------------------------------------------------- step cards */
+function inputsHtml(s){
+  if(!s.inputs_checked.length) return "<p class='sub'>No external data required (uses outputs of previous steps).</p>";
+  return "<ul>" + s.inputs_checked.map(i => {
+    const cls = i.ok ? "ok" : (i.required ? "no" : "opt");
+    const mark = i.ok ? "✔" : (i.required ? "✘ missing" : "△ optional, missing");
+    return `<li><span class="${cls}">${mark}</span> ${esc(i.label)} <code>${esc(i.path)}</code> – found ${i.found}/${i.need}<br><small>${esc(i.why||"")}</small></li>`;
+  }).join("") + "</ul>";
+}
+function reportHtml(r){
+  if(!r) return "<p class='sub'>Not run yet.</p>";
+  const checks = (r.checks||[]).map(c => `<li><span class="${c.ok?'ok':(c.severity==='blocker'?'no':'opt')}">${c.ok?'✔':'✘'}</span> ${esc(c.name)} <small>– ${esc(c.detail)}</small></li>`).join("");
+  const metrics = Object.entries(r.metrics||{}).filter(([k,v]) => typeof v !== "object").map(([k,v]) => `<li><code>${esc(k)}</code> = ${esc(v)}</li>`).join("");
+  const ov = r.params_meta && r.params_meta.overrides && Object.keys(r.params_meta.overrides).length ? `<p><small>CLI overrides: <code>${esc(JSON.stringify(r.params_meta.overrides))}</code></small></p>` : "";
+  return `<p>${badge(r.status==="failed"?"failed":"done")} status <b>${esc(r.status)}</b> · ${esc(r.finished_at)} · ${esc(r.duration_s)} s</p>${ov}
+    <h5>Checks</h5><ul>${checks||"<li>-</li>"}</ul><h5>Metrics</h5><ul>${metrics||"<li>-</li>"}</ul>
+    <h5>Parameters used</h5><pre style="background:#f4f7fa;padding:8px;border-radius:6px;max-height:180px;overflow:auto;font-size:.75rem">${esc(JSON.stringify(r.params.step,null,1))}</pre>`;
+}
+$("steps").innerHTML = S.steps.map(s => `
+  <details class="step" id="step-${s.id}" data-s="${s.status}" ${s.id===S.current_step?"open":""}>
+    <summary><span class="sid">${s.id}</span><span class="stitle"><b>${esc(s.title)}</b><small>${esc(s.title_th)}</small></span>${badge(s.status)}</summary>
+    <div class="sbody">
+      <div><h5>Objective</h5><p style="margin:0">${esc(s.objective)}</p>
+        <h5>Methods</h5><ul>${s.methods.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>
+        <h5>Script</h5><code>${esc(s.script)}</code> ${s.script_exists?"<span class='ok'>✔ implemented</span>":"<span class='opt'>not written yet</span>"}
+        <h5>Depends on</h5>${s.depends_on.length? s.depends_on.map(d=>`<a href="#step-${d}">${d}</a>`).join(", ") : "-"} ${s.deps_pending.length?`<small class="opt">(pending: ${s.deps_pending.join(", ")})</small>`:""}
+        <h5>Outputs</h5><ul>${s.outputs.map(o=>`<li>${esc(o)}</li>`).join("")}</ul></div>
+      <div><h5>Required inputs (live check)</h5>${inputsHtml(s)}
+        <h5>Latest run</h5>${reportHtml(s.report)}</div>
+      ${Object.keys(s.baseline).length ? `<div class="full"><h5>Reported in the workflow document</h5><ul>${Object.entries(s.baseline).map(([k,v])=>`<li><b>${esc(k)}:</b> ${esc(v)}</li>`).join("")}</ul></div>`:""}
+    </div>
+  </details>`).join("");
+
+/* ---------------------------------------------------------------- baselines */
+const rows = [];
+S.steps.forEach(s => Object.entries(s.baseline).forEach(([k,v]) => {
+  const rep = s.report && s.report.metrics && s.report.metrics.reproduced ? s.report.metrics.reproduced[k] : null;
+  rows.push(`<tr><td><a href="#step-${s.id}">${s.id}</a></td><td>${esc(s.title)}</td><td>${esc(k)}</td><td>${esc(v)}</td><td>${rep!=null?esc(rep):`<span class="sub">pending</span>`}</td></tr>`);
+}));
+$("baselines").innerHTML = table(["Step","Stage","Item","Document value","Reproduced by this pipeline"], rows);
+
+/* ---------------------------------------------------------------- limitations */
+$("limits").innerHTML = "<ol style='margin:0;padding-left:18px'>" + S.limitations.map(l =>
+  `<li style="margin-bottom:10px">${esc(l.issue)}<br><small><b>Plan:</b> ${esc(l.plan)} → <a href="#step-${l.step}">Step ${l.step}</a></small></li>`).join("") + "</ol>";
+
+/* ---------------------------------------------------------------- environment */
+const env = (S.steps.find(s => s.id === "00") || {}).report;
+if(env){
+  const m = env.metrics;
+  const pk = (m.packages||[]).map(p => `<tr><td>${esc(p.package)}</td><td class="${p.ok?'ok':'no'}">${esc(p.installed)}</td><td>≥ ${esc(p.min)}</td><td>${esc(p.needed_from)}</td></tr>`);
+  $("env").innerHTML = `<p style="margin-top:0">Python <b>${esc(m.python_version)}</b> · ${esc(m.platform)}<br>GPU: <b>${esc(m.gpu)}</b><br>Free disk: <b>${esc(m.disk_free_gb)} GB</b></p>` +
+    table(["Package","Installed","Min","From step"], pk);
+} else $("env").innerHTML = "<p class='sub'>Run Step 00 to record the environment.</p>";
+
+/* ---------------------------------------------------------------- history */
+$("history").innerHTML = S.history.length ? table(["Started","Step","Status","Duration (s)","Missing items","Overrides"],
+  S.history.map(h => `<tr><td>${esc(h.started_at)}</td><td>${esc(h.step_id)} · ${esc(h.title)}</td><td>${esc(h.status)}</td><td>${esc(h.duration_s)}</td><td>${esc(h.n_missing)}</td><td><code>${esc(JSON.stringify(h.overrides||{}))}</code></td></tr>`))
+  : "<p class='sub'>No runs yet.</p>";
+
+$("foot").innerHTML = `Generated automatically by <code>pipeline/progress/build_progress_page.py</code> · ${esc(S.generated_at)} · Re-run any step or <code>python pipeline/run_pipeline.py --progress</code> to refresh.`;
+</script>
+</body>
+</html>

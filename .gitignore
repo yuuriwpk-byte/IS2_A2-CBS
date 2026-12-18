@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+
+# large data & datasets
+data/
+
+# trained weights & model checkpoints
+models/
+weights/
+digiwatch_sim/weights/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+
+# generated outputs & caches
+pipeline/outputs/
+pipeline/progress.html
+digiwatch_sim/outputs/
+__pycache__/
+*.py[cod]
+.pytest_cache/

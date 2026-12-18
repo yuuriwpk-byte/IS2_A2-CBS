@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผนปรับปรุงเครือข่าย</title>
+<meta name="claude:search" content="แผนปรับปรุงเครือข่ายสำหรับผู้ใช้ประมาณ 3,500 คน อธิบายด้วยแผนผังเครือข่าย จุดอ่อน ลำดับงานแบบ Phase การแยก VLAN ระบบล็อกอิน Wi-Fi พร้อม AAA และเก็บ Log และเครื่องคำนวณงบประมาณ 1.5 ล้านบาท หน้าตาแบบเอกสารสเปกวิศวกรรมสีน้ำเงินโคบอลต์ เป็นทั้ง network roadmap และ budget plan">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a plan shown to the director and the IT team
+   IDEA an engineering datasheet for the campus network, with numbered fault markers like a site survey
+   PICTURE the real topology large, bottlenecks in red with numbers matching the fix list
+   COLOUR white / night navy, cobalt title strip and marks, one red for problems
+   TYPE Anuphan display + IBM Plex Sans Thai text
+   LAYOUT cobalt strip with conclusion and key figures, full-width topology, then bands; phones stack and scroll diagrams sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#4a5268,#a3acc6);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d3daf0,#28304f);--co:light-dark(#1240e0,#6a88ff);--red:light-dark(#d7261e,#ff6b5e);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'IBM Plex Sans Thai','Noto Sans Thai',Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Anuphan,'IBM Plex Sans Thai',Tahoma,sans-serif;line-height:1.2;letter-spacing:-.01em;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px}
+p{margin:0 0 .8em;max-width:70ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff}
+.strip p{color:#dfe6ff;font-size:17px}
+.kf{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:1px;background:#ffffff40;border:1px solid #ffffff40;margin-top:24px}
+.kf div{background:var(--strip);padding:14px 16px}
+.kf b{display:block;font:700 clamp(24px,3vw,32px)/1.1 Anuphan,sans-serif;white-space:nowrap}
+.kf span{font-size:14px;color:#dfe6ff}
+nav.scroll{display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;font-size:14px;border-radius:6px}
+nav a:hover,nav a:focus-visible{background:var(--zone);outline:2px solid var(--co)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.zone{background:var(--zone)}
+.scroll{overflow-x:auto}
+.dia{min-width:760px}
+.dia svg{display:block;width:100%;height:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px}
+svg text{font-family:'IBM Plex Sans Thai',Tahoma,sans-serif;fill:var(--ink);font-size:13px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.zone svg text{stroke:var(--zone)}
+svg .dev{fill:var(--ink)}
+svg text.on{fill:var(--bg);stroke:none;font-weight:600}
+svg .bx{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .l10{stroke:var(--co);stroke-width:3}
+svg .l1{stroke:var(--red);stroke-width:3;stroke-dasharray:7 5}
+svg .cu{stroke:var(--ink);stroke-width:1.5}
+svg .sw{fill:var(--mute)}
+svg .ap{fill:var(--bg);stroke:var(--mute);stroke-width:1.5}
+svg .mk{fill:var(--red)}
+svg text.mn{fill:#fff;stroke:none;font-weight:700;font-size:12px}
+svg .ar{stroke:var(--co);stroke-width:2;fill:none}
+svg .dz{fill:none;stroke:var(--co);stroke-dasharray:4 4;opacity:.6}
+svg text.sm{font-size:11px;fill:var(--mute)}
+svg text.st{text-anchor:start}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Anuphan,sans-serif;font-weight:600;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;white-space:nowrap}
+.dot{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;font-size:13px}
+.tag{display:inline-block;white-space:nowrap;font-size:13px;padding:1px 8px;border-radius:4px;border:1px solid var(--line)}
+.free{background:var(--co);color:#fff;border-color:var(--co)}
+.hi{color:var(--red);border-color:var(--red)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:18px}
+.card h3 .dot{background:var(--co);margin-right:6px}
+ul.ck{list-style:none;padding:0;margin:0}
+ul.ck li{padding:7px 0 7px 28px;border-bottom:1px solid var(--line);position:relative}
+ul.ck li::before{content:"";position:absolute;left:2px;top:12px;width:14px;height:14px;border:2px solid var(--co);border-radius:3px}
+.gantt{display:grid;gap:6px;min-width:640px}
+.gr{display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:center}
+.gt{position:relative;height:34px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/7))}
+.gb{position:absolute;top:4px;bottom:4px;background:var(--co);border-radius:4px;color:#fff;font-size:13px;padding:4px 8px;white-space:nowrap;overflow:hidden}
+.gb.next{background:transparent;border:2px dashed var(--co);color:var(--co)}
+.gh{display:grid;grid-template-columns:repeat(7,1fr);font-size:13px;color:var(--mute)}
+.gl b{display:block;font-family:Anuphan,sans-serif}
+.gl span{font-size:13px;color:var(--mute)}
+pre{background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:14px;font:14px/1.5 ui-monospace,Consolas,monospace;overflow-x:auto;margin:0}
+.code{position:relative;margin:10px 0 18px}
+.cp{position:absolute;top:8px;right:8px;font:13px 'IBM Plex Sans Thai',sans-serif;padding:6px 12px;min-height:34px;border:1px solid var(--co);background:var(--bg);color:var(--co);border-radius:6px;cursor:pointer}
+.cp:focus-visible{outline:2px solid var(--co);outline-offset:2px}
+.calc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}}
+.it{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.it input{width:22px;height:22px;margin-top:2px;accent-color:var(--co);flex:none}
+.it span{flex:1}
+.it em{font-style:normal;white-space:nowrap;color:var(--mute);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--co);height:32px}
+.res{position:sticky;top:72px;background:var(--zone);border-radius:8px;padding:20px}
+.big{font:700 clamp(32px,5vw,48px)/1.05 Anuphan,sans-serif;white-space:nowrap}
+.meter{position:relative;display:flex;height:30px;border-radius:4px;overflow:hidden;background:var(--bg);border:1px solid var(--line);margin:16px 0 4px}
+.meter i{display:block;height:100%}
+.cap{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.leg{display:grid;gap:4px;font-size:14px;margin-top:12px}
+.leg div{display:flex;gap:8px;align-items:center}
+.leg i{width:12px;height:12px;border-radius:2px;flex:none}
+.leg em{margin-left:auto;font-style:normal;white-space:nowrap}
+.ok{color:var(--co);font-weight:600}
+.bad{color:var(--red);font-weight:600}
+.mx td,.mx th{text-align:center;white-space:nowrap}
+.mx td:first-child,.mx th:first-child{text-align:left}
+.y{color:var(--co);font-weight:600}
+.x{color:var(--red);font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none;max-width:40%}.gr{grid-template-columns:150px 1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band strip" id="top">
+ <div class="in">
+  <h1>แผนปรับปรุงเครือข่าย<br>รองรับผู้ใช้ 3,500 คน</h1>
+  <p>เริ่มจากงานที่<strong>ไม่ต้องใช้เงิน</strong> ได้แก่ SD-WAN คุมแอป และปรับ Wi-Fi ให้เน็ตเร็วขึ้นภายใน 1 สัปดาห์ จากนั้นแยก VLAN และทำระบบล็อกอิน Wi-Fi ด้วยอุปกรณ์ที่มีอยู่ ส่วน<strong>งบ 1.5 ล้าน</strong>ใช้กับ AP เพิ่ม การแก้คอขวดไฟเบอร์ และ UPS ส่วนระบบสำรองเลื่อนไปงบปีหน้า</p>
+  <div class="kf">
+   <div><b>3,500</b><span>ผู้ใช้พร้อมกัน (~5,000–6,000 อุปกรณ์)</span></div>
+   <div><b>~30 → 80–100</b><span>จำนวน AP ที่มี → ที่ควรมี</span></div>
+   <div><b>3 อาคาร</b><span>ยังใช้ไฟเบอร์ 1G (คอขวด)</span></div>
+   <div><b>1.5 ล้าน</b><span>พอสำหรับงานหลัก ยังไม่รวมระบบสำรอง</span></div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="สารบัญ">
+ <a href="#map">แผนผัง</a><a href="#issues">จุดอ่อน</a><a href="#phases">ลำดับงาน</a><a href="#speed">เน็ตแรงก่อน</a><a href="#vlan">VLAN</a><a href="#wifi">Wi-Fi Login</a><a href="#budget">งบประมาณ</a><a href="#later">ปีหน้า</a>
+</nav>
+
+<section class="band zone" id="map">
+ <div class="in">
+  <h2>แผนผังปัจจุบัน และ 8 จุดที่ต้องแก้</h2>
+  <figure>
+   <div class="scroll"><div class="dia">
+    <svg viewBox="0 0 1000 580" role="img" aria-label="แผนผังเครือข่าย: NT 4 วงจรเข้า FortiGate 200G แล้วไป Core Switch ที่กระจายไฟเบอร์ไป 8 อาคาร โดยหอประชุม อาคาร 4 และอาคาร 9 ยังเป็น 1G">
+     <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--co)"/></marker></defs>
+     <line x1="20" y1="30" x2="60" y2="30" class="l10"/><text x="68" y="34" class="st">ไฟเบอร์ 10G (MM)</text>
+     <line x1="20" y1="54" x2="60" y2="54" class="l1"/><text x="68" y="58" class="st">ไฟเบอร์ 1G (SM) คอขวด</text>
+     <line x1="20" y1="78" x2="60" y2="78" class="cu"/><text x="68" y="82" class="st">สายทองแดง 1G</text>
+     <circle cx="40" cy="102" r="10" class="mk"/><text x="40" y="106" class="mn">#</text><text x="68" y="106" class="st">จุดที่ต้องแก้</text>
+     <g fill="var(--zone)" stroke="var(--co)" stroke-width="1.5"><circle cx="472" cy="40" r="22"/><circle cx="502" cy="30" r="26"/><circle cx="532" cy="42" r="20"/></g>
+     <text x="502" y="46">NT Internet</text>
+     <g id="wan"></g>
+     <rect x="130" y="166" width="750" height="166" rx="14" class="dz"/>
+     <text x="868" y="324" class="sm" style="text-anchor:end">อาคาร 3 (ห้อง Server)</text>
+     <line x1="320" y1="200" x2="420" y2="200" class="cu"/><text x="370" y="192" class="sm">port 11 · Log</text>
+     <line x1="580" y1="200" x2="700" y2="200" class="l10"/><text x="640" y="192" class="sm">x5 · 10G</text>
+     <rect x="150" y="180" width="170" height="40" rx="6" class="dev"/><text x="235" y="205" class="on">FortiAnalyzer 300G</text>
+     <rect x="700" y="180" width="150" height="40" rx="6" class="dev"/><text x="775" y="205" class="on">Server Farm</text>
+     <line x1="488" y1="220" x2="488" y2="280" class="l10"/><line x1="512" y1="220" x2="512" y2="280" class="l10"/><text x="524" y="254" class="sm st">x3 + x4</text>
+     <rect x="420" y="180" width="160" height="40" rx="6" class="dev"/><text x="500" y="205" class="on">FortiGate 200G</text>
+     <g id="bl"></g>
+     <rect x="420" y="280" width="160" height="38" rx="6" class="dev"/><text x="500" y="304" class="on">Core Switch</text>
+     <path d="M70 516 Q131 552 193 516" fill="none" class="l1"/>
+     <g id="mk"></g>
+    </svg>
+   </div></div>
+   <figcaption>วาดจาก Diagram เดิม: เส้นแดงคือลิงก์ 1G ที่เป็นคอขวด จุดสีแดงมีหมายเลขตรงกับตารางด้านล่าง ส่วนเส้นประระหว่างอาคาร 6 กับอาคาร 2 คือสายที่ดูเหมือนต่อข้ามอาคาร ต้องตรวจหน้างาน บนมือถือให้เลื่อนแผนผังไปด้านข้าง</figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band" id="issues">
+ <div class="in">
+  <h2>จุดอ่อน 8 ข้อ ส่วนใหญ่แก้ได้ด้วยคอนฟิกหรือของราคาถูก</h2>
+  <table class="stack">
+   <thead><tr><th>#</th><th>จุดอ่อน</th><th>ผลกระทบ</th><th>วิธีแก้</th><th>ค่าใช้จ่าย</th></tr></thead>
+   <tbody id="iss"></tbody>
+  </table>
+ </div>
+</section>
+
+<section class="band zone" id="phases">
+ <div class="in">
+  <h2>ลำดับงาน: เน็ตเร็วขึ้นในสัปดาห์แรก แล้วค่อยทำงานที่ต้องจัดซื้อ</h2>
+  <p>Phase 0–3 ใช้อุปกรณ์ที่มีอยู่ทั้งหมด ไม่ต้องรอจัดซื้อ ส่วนการจัดซื้อที่เกิน 500,000 บาทต้องผ่าน e-bidding จึงควรเริ่มทำเอกสารไปพร้อมกันตั้งแต่เดือนแรก</p>
+  <div class="scroll"><div class="gantt">
+   <div class="gr"><div></div><div class="gh"><span>เดือน 1</span><span>เดือน 2</span><span>เดือน 3</span><span>เดือน 4</span><span>เดือน 5</span><span>เดือน 6</span><span>ปีหน้า</span></div></div>
+   <div id="gn" style="display:grid;gap:6px"></div>
+  </div></div>
+ </div>
+</section>
+
+<section class="band" id="speed">
+ <div class="in">
+  <h2>Phase 0–1: หาคอขวดก่อน แล้วแก้แบบไม่เสียเงิน</h2>
+  <p>เน็ตช้ามีสาเหตุหลัก 3 แบบ และวิธีแก้ของแต่ละแบบต่างกัน วันแรกจึงต้องวัดผลก่อนว่าเป็นแบบไหน</p>
+  <div class="grid3">
+   <div class="card"><h3>A · WAN เต็ม</h3><p class="note">อาการ: กราฟ WAN ชนเพดานช่วงกลางวัน</p><p>แก้: SD-WAN ให้ใช้ครบ 4 วง, คุมแอปที่กินเน็ต, จำกัดความเร็วต่อคน</p></div>
+   <div class="card"><h3>B · FortiGate ทำงานหนัก</h3><p class="note">อาการ: CPU เกิน 70–80% ทั้งที่ WAN ยังไม่เต็ม</p><p>แก้: Wi-Fi ใช้ Certificate Inspection แทน Deep Inspection และใช้โหมด Flow-based</p></div>
+   <div class="card"><h3>C · Wi-Fi / LAN</h3><p class="note">อาการ: เสียบสายแล้วเร็ว แต่ Wi-Fi ช้า หรือช้าทั้งอาคารเป็นช่วงๆ</p><p>แก้: ปรับ Wi-Fi, ขยาย DHCP, เปิด RSTP และ Storm Control</p></div>
+  </div>
+
+  <div class="grid2" style="margin-top:32px">
+   <div>
+    <h3>วันที่ 1: วัดผล (อ่านค่าอย่างเดียว ไม่มีความเสี่ยง)</h3>
+    <p>รันช่วงที่คนใช้มาก ประมาณ 10:00–14:00</p>
+    <div class="code"><button class="cp" type="button">คัดลอก</button><pre>get system performance status
+diagnose sys session stat
+diagnose hardware deviceinfo nic port1</pre></div>
+    <ul class="ck">
+     <li>CPU/Memory เกิน 80% → สาเหตุ B</li>
+     <li>กราฟ WAN 4 วงใช้งานเท่ากันไหม (Dashboard → Network)</li>
+     <li>Top Applications / Top Sources ใน FortiView หรือ FAZ</li>
+     <li>Error, CRC, Half-duplex ที่พอร์ต WAN และ x3/x4</li>
+     <li>DHCP Pool ใกล้เต็ม (ต่อ Wi-Fi ได้แต่ไม่มีเน็ต)</li>
+     <li>Speedtest ทีละวง ถ้าได้ไม่ถึงที่ทำสัญญาไว้ ให้แจ้ง NT</li>
+     <li>Backup คอนฟิกทุกอุปกรณ์ และเช็ควันหมด License</li>
+    </ul>
+   </div>
+   <div>
+    <h3>สัปดาห์แรก ทำตามลำดับนี้</h3>
+    <table class="stack">
+     <thead><tr><th>วัน</th><th>งาน</th><th>ความเสี่ยง</th></tr></thead>
+     <tbody>
+      <tr><td>จันทร์</td><td>วัดผล + Backup คอนฟิก</td><td><span class="tag">ไม่มี</span></td></tr>
+      <tr><td>อังคาร</td><td>บล็อก P2P และจำกัดแบนด์วิดท์ YouTube, TikTok, อัปเดตเกม ในเวลาเรียน · Per-IP Shaper นักเรียน 10/5 Mbps</td><td><span class="tag">ต่ำ</span></td></tr>
+      <tr><td>พุธ</td><td>ขยาย DHCP Pool และลด Lease เหลือ 1–2 ชม. · DNS Cache · ตั้งอัปเดต Windows ห้องคอมหลังเลิกเรียน (Delivery Optimization/WSUS)</td><td><span class="tag">ต่ำ</span></td></tr>
+      <tr><td>พฤหัส</td><td>ลด SSL Inspection ถ้า CPU สูง · Band Steering, ปิด Data Rate ต่ำ, 2.4 GHz ใช้ 20 MHz ช่อง 1/6/11 · RSTP + Storm Control</td><td><span class="tag">ต่ำ–กลาง</span></td></tr>
+      <tr><td>ศุกร์เย็น</td><td><strong>ทำ SD-WAN รวม WAN1–4</strong> แบบ Source IP พร้อม Health-check 1.1.1.1 / 8.8.8.8</td><td><span class="tag hi">กลาง</span></td></tr>
+     </tbody>
+    </table>
+    <p class="note" style="margin-top:10px">ข้อควรระวังของ SD-WAN: ต้องเอา WAN ออกจาก Policy และ Static Route เดิมก่อน ทำนอกเวลาเรียน และเตรียมไฟล์ Backup ไว้ย้อนกลับ</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band zone" id="vlan">
+ <div class="in">
+  <h2>Phase 2: แยก VLAN ให้ FortiGate เป็น Gateway และเก็บ Log ทุกวง</h2>
+  <figure>
+   <div class="scroll"><div class="dia">
+    <svg viewBox="0 0 1000 250" role="img" aria-label="FortiGate มี Sub-interface ทุก VLAN ส่ง Trunk 802.1Q ผ่าน LACP 20G ไป Core และ Switch อาคาร ซึ่งแจก VLAN ให้ห้องสำนักงาน ห้องคอม และ AP">
+     <rect x="20" y="30" width="190" height="190" rx="8" class="dev"/>
+     <text x="115" y="58" class="on">FortiGate 200G</text>
+     <g id="vchips"></g>
+     <line x1="210" y1="125" x2="390" y2="125" class="ar" stroke-width="7" marker-end="url(#ah2)"/>
+     <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--co)"/></marker></defs>
+     <text x="300" y="110">Trunk 802.1Q</text><text x="300" y="150" class="sm">LACP x3+x4 = 20G</text>
+     <rect x="395" y="100" width="140" height="50" rx="6" class="dev"/><text x="465" y="130" class="on">Core Switch</text>
+     <line x1="535" y1="125" x2="650" y2="125" class="ar" stroke-width="4"/>
+     <text x="592" y="110" class="sm">Trunk</text>
+     <rect x="650" y="100" width="130" height="50" rx="6" class="dev"/><text x="715" y="130" class="on">Switch อาคาร</text>
+     <path d="M780 112 L840 50" class="ar"/><path d="M780 125 L840 125" class="ar"/><path d="M780 138 L840 200" class="ar"/>
+     <rect x="840" y="30" width="145" height="40" rx="6" class="bx"/><text x="912" y="55">สำนักงาน · VLAN 30</text>
+     <rect x="840" y="105" width="145" height="40" rx="6" class="bx"/><text x="912" y="130">ห้องคอม · VLAN 40</text>
+     <rect x="840" y="180" width="145" height="40" rx="6" class="bx"/><text x="912" y="205">AP · 10/100/110/120</text>
+    </svg>
+   </div></div>
+   <figcaption>Core และ Switch อาคารทำงานแค่ Layer 2 การข้ามระหว่าง VLAN ทุกครั้งต้องผ่าน Policy บน FortiGate จึงควบคุมได้และมี Log ใน FortiAnalyzer</figcaption>
+  </figure>
+
+  <div class="grid2" style="margin-top:28px">
+   <div>
+    <h3>ตาราง VLAN (เลข IP ตามเลข VLAN จำง่าย)</h3>
+    <table class="stack">
+     <thead><tr><th>VLAN</th><th>ชื่อ</th><th>Subnet</th><th class="n">IP ใช้ได้</th></tr></thead>
+     <tbody id="vt"></tbody>
+    </table>
+   </div>
+   <div>
+    <h3>Policy: ใครคุยกับใครได้</h3>
+    <div class="scroll"><table class="mx">
+     <thead><tr><th>จาก \ ไป</th><th>Internet</th><th>Server</th><th>Office</th><th>Lab</th><th>MGMT</th></tr></thead>
+     <tbody id="mx"></tbody>
+    </table></div>
+    <p class="note" style="margin-top:8px">✓ อนุญาต · ✕ ห้าม · บางพอร์ต = เปิดเฉพาะบริการที่จำเป็น เช่น ระบบสอน, ไฟล์แชร์</p>
+    <h3 style="margin-top:20px">ขั้นตอน</h3>
+    <ul class="ck">
+     <li>สร้าง LACP x3+x4 และ Sub-interface ทุก VLAN บน FortiGate</li>
+     <li>เปิด DHCP ทุกวง และตั้ง Log ทุก Policy ส่งเข้า FAZ</li>
+     <li>สร้าง VLAN และตั้ง Trunk บน Core / Switch อาคาร (Native = 999)</li>
+     <li>นำร่อง 1 อาคาร แล้วค่อยไล่ทีละอาคารนอกเวลาเรียน</li>
+     <li>พอร์ตที่ไม่ใช้ ให้ปิดหรือใส่ VLAN 999</li>
+    </ul>
+   </div>
+  </div>
+  <h3 style="margin-top:28px">ตัวอย่างคอนฟิก FortiGate (ปรับชื่อพอร์ตตามของจริง)</h3>
+  <div class="code"><button class="cp" type="button">คัดลอก</button><pre>config system interface
+    edit "LAG-CORE"
+        set vdom "root"
+        set type aggregate
+        set member "x3" "x4"
+        set lacp-mode active
+    next
+    edit "VL30-OFFICE"
+        set vdom "root"
+        set interface "LAG-CORE"
+        set vlanid 30
+        set ip 10.30.0.1 255.255.252.0
+        set allowaccess ping
+    next
+    edit "VL40-LAB"
+        set vdom "root"
+        set interface "LAG-CORE"
+        set vlanid 40
+        set ip 10.40.0.1 255.255.252.0
+        set allowaccess ping
+    next
+end</pre></div>
+ </div>
+</section>
+
+<section class="band" id="wifi">
+ <div class="in">
+  <h2>Phase 3: ล็อกอิน Wi-Fi + AAA + เก็บ Log 90 วัน ด้วยของที่มีอยู่</h2>
+  <figure>
+   <div class="scroll"><div class="dia">
+    <svg viewBox="0 0 1000 270" role="img" aria-label="ผู้ใช้ต่อ Wi-Fi ผ่าน AP ถูกพาไปหน้า Login ของ FortiGate ซึ่งถามรหัสกับ FreeRADIUS แล้วส่ง Log พร้อมชื่อผู้ใช้ไป FortiAnalyzer">
+     <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--co)"/></marker></defs>
+     <rect x="20" y="50" width="150" height="56" rx="8" class="bx"/><text x="95" y="76">มือถือ / โน้ตบุ๊ก</text><text x="95" y="96" class="sm">ผู้ใช้</text>
+     <rect x="270" y="50" width="150" height="56" rx="8" class="bx"/><text x="345" y="76">AP</text><text x="345" y="96" class="sm">SSID → VLAN</text>
+     <rect x="520" y="50" width="170" height="56" rx="8" class="dev"/><text x="605" y="76" class="on">FortiGate</text><text x="605" y="96" class="on" style="font-weight:400;font-size:11px">Captive Portal</text>
+     <rect x="810" y="50" width="170" height="56" rx="8" class="bx"/><text x="895" y="76">FreeRADIUS</text><text x="895" y="96" class="sm">VM ใน Server Farm</text>
+     <rect x="520" y="190" width="170" height="56" rx="8" class="dev"/><text x="605" y="216" class="on">FortiAnalyzer</text><text x="605" y="236" class="on" style="font-weight:400;font-size:11px">เก็บ Log ≥ 90 วัน</text>
+     <line x1="170" y1="70" x2="266" y2="70" class="ar" marker-end="url(#ah3)"/><text x="218" y="60" class="sm">1 ต่อ Wi-Fi</text>
+     <line x1="420" y1="70" x2="516" y2="70" class="ar" marker-end="url(#ah3)"/><text x="468" y="60" class="sm">VLAN 110</text>
+     <path d="M520 92 L174 92" class="ar" marker-end="url(#ah3)"/><text x="345" y="128" class="sm">2 เด้งหน้า Login ให้กรอก user/pass</text>
+     <line x1="690" y1="66" x2="806" y2="66" class="ar" marker-end="url(#ah3)"/><text x="748" y="56" class="sm">3 ตรวจรหัส</text>
+     <line x1="810" y1="90" x2="694" y2="90" class="ar" marker-end="url(#ah3)"/><text x="752" y="124" class="sm">4 ผ่าน + กลุ่มผู้ใช้</text>
+     <line x1="605" y1="106" x2="605" y2="186" class="ar" marker-end="url(#ah3)"/><text x="612" y="152" class="sm st">5 Log + ชื่อผู้ใช้</text>
+    </svg>
+   </div></div>
+   <figcaption>A = ตรวจรหัส (Authentication), A = ให้สิทธิ์ตามกลุ่ม (Authorization), A = บันทึกเวลาเข้า-ออก (Accounting) ใช้ FortiGate และ FortiAnalyzer ที่มีอยู่ ส่วน FreeRADIUS เป็นซอฟต์แวร์ฟรี</figcaption>
+  </figure>
+  <div class="grid3" style="margin-top:24px">
+   <div class="card"><h3>WIFI-STAFF · VLAN 100</h3><p>บุคลากร ล็อกอินด้วยบัญชีของสถานศึกษา จำกัด 20/10 Mbps เข้าระบบงานได้</p></div>
+   <div class="card"><h3>WIFI-STUDENT · VLAN 110</h3><p>นักเรียน ล็อกอินด้วยรหัสนักเรียน จำกัด 10/5 Mbps เปิด Client Isolation และ Lease 2 ชม.</p></div>
+   <div class="card"><h3>WIFI-GUEST · VLAN 120</h3><p>ผู้มาติดต่อ ใช้คูปองหรือรหัสรายวัน ออกได้แค่อินเทอร์เน็ต</p></div>
+  </div>
+  <ul class="ck" style="margin-top:20px">
+   <li>ติดตั้ง FreeRADIUS + daloRADIUS บน VM ใน Server Farm (ถ้ามี Active Directory อยู่แล้ว ใช้ Windows NPS แทน)</li>
+   <li>นำเข้ารายชื่อบุคลากรและนักเรียน แล้วแบ่งกลุ่ม staff / student</li>
+   <li>ตั้ง FortiGate ให้ใช้ RADIUS เป็น User Group และเปิด Captive Portal บน SSID Student และ Guest</li>
+   <li>เปิด RADIUS Accounting และ RADIUS SSO ให้ Log ใน FAZ แสดงชื่อผู้ใช้</li>
+   <li>ตั้ง FAZ ให้เก็บ Log อย่างน้อย 90 วัน ตาม พ.ร.บ.คอมพิวเตอร์ฯ และเช็คว่าพื้นที่พอ</li>
+  </ul>
+ </div>
+</section>
+
+<section class="band zone" id="budget">
+ <div class="in">
+  <h2>งบ 1.5 ล้าน: พอสำหรับงานหลัก ลองเลือกรายการดูได้</h2>
+  <p>ติ๊กเลือกรายการและเลื่อนจำนวน AP ระบบจะรวมยอดเทียบกับงบให้ ใช้ราคากลางของช่วงประมาณการ</p>
+  <div class="calc">
+   <div>
+    <div id="items"></div>
+    <div style="padding:16px 0;border-bottom:1px solid var(--line)">
+     <label for="ap" style="display:flex;justify-content:space-between;gap:12px"><span>AP Wi-Fi 6 รวมเดินสายและติดตั้ง (15,000–17,000 ต่อจุด)</span><strong id="apn" style="white-space:nowrap"></strong></label>
+     <input type="range" id="ap" min="0" max="80" step="5" value="55">
+    </div>
+    <label class="it" for="ct"><input type="checkbox" id="ct" checked><span>เงินสำรองเผื่อ 10%</span><em id="ctv"></em></label>
+    <p class="note" style="margin-top:14px">ราคาเป็นประมาณการตลาดไทย ขึ้นกับยี่ห้อและผู้ขาย ควรขอใบเสนอราคาอย่างน้อย 3 เจ้า</p>
+   </div>
+   <div class="res" aria-live="polite">
+    <div class="note">ยอดรวมโดยประมาณ</div>
+    <div class="big" id="tot"></div>
+    <div class="note" id="rng"></div>
+    <div class="meter" id="mt"></div>
+    <div class="note" style="display:flex;justify-content:space-between"><span>0</span><span id="capl"></span></div>
+    <p id="st" style="margin:12px 0 0"></p>
+    <div class="leg" id="lg"></div>
+   </div>
+  </div>
+  <div class="grid2" style="margin-top:32px">
+   <div class="card">
+    <h3>ถ้างบถูกตัด ให้ทำตามลำดับนี้</h3>
+    <ul class="ck">
+     <li>งานคอนฟิกทั้งหมด (Phase 0–3) ฟรี</li>
+     <li>SFP+ 10G 3 อาคาร + สาย LACP (~90,000)</li>
+     <li>UPS Core + ตู้อาคาร (~165,000)</li>
+     <li>AP ~15 ตัวที่หอประชุมและห้องที่คนแน่น (~240,000)</li>
+     <li>AP ที่เหลือ ทยอยเพิ่มทีละอาคาร</li>
+    </ul>
+   </div>
+   <div class="card">
+    <h3>ค่าใช้จ่ายที่ต้องเช็คก่อน</h3>
+    <ul class="ck">
+     <li><strong>License FortiGuard / FAZ</strong> ถ้าหมดอายุปีนี้ อาจใช้งบหลักแสน ต้องจ่ายก่อนซื้อ AP</li>
+     <li><strong>ยี่ห้อ AP</strong> ถ้าใช้ FortiAP คุมจาก FortiGate ได้เลย ไม่ต้องซื้อ Controller</li>
+     <li><strong>e-bidding</strong> ถ้าวงเงินเกิน 500,000 บาท ใช้เวลา 1–3 เดือน</li>
+     <li><strong>PoE Budget</strong> ของ Switch ต้องพอจ่ายไฟให้ AP ที่เพิ่ม</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="later">
+ <div class="in">
+  <h2>งบปีหน้า: ปิดจุดเสียจุดเดียว</h2>
+  <table class="stack">
+   <thead><tr><th>รายการ</th><th>แก้ข้อ</th><th class="n">ประมาณการ (บาท)</th></tr></thead>
+   <tbody>
+    <tr><td>Core Switch ตัวที่ 2 (Stack/MLAG) + เดินไฟเบอร์เส้นที่สองจากแต่ละอาคาร</td><td><span class="dot">1</span></td><td class="n">150,000–300,000</td></tr>
+    <tr><td>FortiGate ตัวที่ 2 ทำ HA (รวม License)</td><td><span class="dot">2</span></td><td class="n">500,000 ขึ้นไป</td></tr>
+    <tr><td>ISP เจ้าที่ 2 อย่างน้อย 1 วงจร (เปลี่ยน 1 ใน 4 วงของ NT ได้)</td><td><span class="dot">6</span></td><td class="n">ค่าบริการรายเดือน</td></tr>
+    <tr><td>เปลี่ยน AP เก่าเป็น Wi-Fi 6/6E และ 802.1X สำหรับบุคลากร</td><td><span class="dot">5</span></td><td class="n">ตามจำนวน</td></tr>
+   </tbody>
+  </table>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="in">
+  <h3>ข้อมูลที่ช่วยให้แผนแม่นขึ้น</h3>
+  <p class="note">รุ่น Switch และ AP ที่ใช้อยู่ · วันหมดอายุ License ของ FortiGate/FAZ · มี Active Directory หรือฐานข้อมูลผู้ใช้หรือไม่ · จำนวนและตำแหน่งห้องคอม · ความเร็วที่ทำสัญญากับ NT ของแต่ละวง</p>
+  <p class="note">แผนผังวาดจากภาพ Diagram ที่ได้รับ บางจุดอ่านจากสีเส้นและตำแหน่ง ควรตรวจสอบหน้างานอีกครั้ง</p>
+ </div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('th-TH');
+
+/* topology */
+const W=[320,440,560,680];
+$('wan').innerHTML=W.map((x,i)=>`<line x1="502" y1="62" x2="${x}" y2="98" class="cu"/><line x1="${x}" y1="138" x2="${455+i*30}" y2="180" class="cu"/><circle cx="${x}" cy="118" r="20" class="dev"/><text x="${x}" y="122" class="on" style="font-size:11px">WAN${i+1}</text>`).join('');
+const B=[['อาคาร 6',10,4],['อาคาร 2',10,4],['อ.ประกอบเรียน',10,2],['อาคาร 1',10,4],['อาคาร 5',10,4],['หอประชุม',1,2],['อาคาร 4',1,4],['อาคาร 9',1,4]];
+let ln='',bx='';
+B.forEach(([n,g,ap],i)=>{const cx=70+i*123,x=cx-55,sx=448+i*15;
+ ln+=`<line x1="${sx}" y1="318" x2="${cx}" y2="420" class="${g===1?'l1':'l10'}"/>`;
+ bx+=`<rect x="${x}" y="420" width="110" height="96" rx="6" class="bx"/><text x="${cx}" y="441">${n}</text><rect x="${x+12}" y="450" width="86" height="9" rx="2" class="sw"/><line x1="${x+22}" y1="459" x2="${x+22}" y2="470" class="cu"/><rect x="${x+12}" y="470" width="86" height="9" rx="2" class="sw"/>`;
+ for(let k=0;k<ap;k++)bx+=`<circle cx="${x+20+k*23}" cy="498" r="7" class="ap"/>`;
+});
+$('bl').innerHTML=ln+bx;
+const M=[[1,596,299],[2,596,199],[3,649,398],[4,488,465],[5,611,498],[6,722,108],[7,131,556],[8,862,182]];
+$('mk').innerHTML=M.map(([n,x,y])=>`<circle cx="${x}" cy="${y}" r="11" class="mk"/><text x="${x}" y="${y+4}" class="mn">${n}</text>`).join('');
+
+/* issues */
+const I=[
+ [1,'Core Switch มีตัวเดียว ทุกอาคารวิ่งเข้าตัวนี้','Core พัง ทั้งองค์กรใช้งานไม่ได้','Backup คอนฟิก + Switch สำรอง ปีหน้าเพิ่ม Core ตัวที่ 2','น้อย'],
+ [2,'FortiGate ตัวเดียว ไม่มี HA','เน็ตและการเข้า Server ล่มพร้อมกัน','Backup คอนฟิก ตรวจสัญญา FortiCare ปีหน้าทำ HA','ฟรี'],
+ [3,'หอประชุม อาคาร 4 และอาคาร 9 ใช้ไฟเบอร์ 1G','คอขวด โดยเฉพาะหอประชุมที่คนแน่น','เปลี่ยนเป็น SFP+ 10G LR ใช้สาย SM เดิมได้','น้อย'],
+ [4,'Switch ตัวที่ 2 ในอาคาร ต่อพ่วงด้วยทองแดง 1G เส้นเดียว','ผู้ใช้ทั้ง Switch แชร์ 1G','LACP 2×1G หรือ DAC/SFP 10G','น้อย'],
+ [5,'มี AP ราว 30 ตัว สำหรับ 3,500 คน','เฉลี่ยตัวละ 100 คนขึ้นไป เกินความสามารถ (ควร 30–50 คน)','ปรับคอนฟิก Wi-Fi ก่อน แล้วทยอยเพิ่มเป็น 80–100 ตัว','กลาง'],
+ [6,'WAN ทั้ง 4 วงเป็นของ NT เจ้าเดียว และอาจใช้ไม่ครบ','NT ล่มคือหลุดทั้งหมด และเสียแบนด์วิดท์ที่จ่ายเงินไปแล้ว','SD-WAN รวม 4 วง ปีหน้าเพิ่ม ISP เจ้าที่ 2','ฟรี'],
+ [7,'สายที่ดูเหมือนต่อข้ามระหว่างอาคาร 2 กับอาคาร 6','เสี่ยง Loop / Broadcast Storm','RSTP, BPDU Guard, Loop Protection, Storm Control','ฟรี'],
+ [8,'Switch ใน Server Farm พ่วงกันด้วยทองแดง 1G','Server ที่อยู่ Switch ตัวที่ 2 ได้แบนด์วิดท์จำกัด','LACP หรือ DAC 10G','น้อย']];
+$('iss').innerHTML=I.map(r=>`<tr><td><span class="dot">${r[0]}</span></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><span class="tag ${r[4]==='ฟรี'?'free':''}">${r[4]}</span></td></tr>`).join('');
+
+/* gantt: start, length in months; column 7 = next year */
+const G=[['Phase 0 · วัดผล + Backup','ฟรี · สัปดาห์ 1',0,.25,''],['Phase 1 · เน็ตแรงก่อน','ฟรี · SD-WAN, คุมแอป, Wi-Fi',.25,.6,''],['Phase 2 · แยก VLAN','ฟรี · ทีละอาคาร',.8,1.4,''],['Phase 3 · Wi-Fi Login + AAA','ฟรี · FreeRADIUS + FAZ',1.6,1.4,''],['Phase 4 · จัดซื้อ + ติดตั้ง','~1.45 ล้าน · e-bidding',.5,5.5,''],['Phase 5 · ระบบสำรอง','งบปีหน้า',6.05,.9,'next']];
+$('gn').innerHTML=G.map(([a,b,s,l,c])=>`<div class="gr"><div class="gl"><b>${a}</b><span>${b}</span></div><div class="gt"><div class="gb ${c}" style="left:${s/7*100}%;width:${l/7*100}%"></div></div></div>`).join('');
+
+/* VLAN table + matrix */
+const V=[[10,'MGMT','10.10.10.0/24',254],[20,'SERVER','10.20.0.0/24',254],[30,'OFFICE','10.30.0.0/22',1022],[40,'LAB','10.40.0.0/22',1022],[50,'PRINTER/IOT','10.50.0.0/24',254],[100,'WIFI-STAFF','10.100.0.0/22',1022],[110,'WIFI-STUDENT','10.110.0.0/20',4094],[120,'WIFI-GUEST','10.120.0.0/23',510],[999,'BLACKHOLE','ไม่ใช้ IP',0]];
+$('vt').innerHTML=V.map(v=>`<tr><td>${v[0]}</td><td>${v[1]}</td><td>${v[2]}</td><td class="n">${v[3]?fmt(v[3]):'–'}</td></tr>`).join('');
+const y='<span class="y">✓</span>',x='<span class="x">✕</span>',p='บางพอร์ต';
+const X=[['OFFICE',y,y,'–',x,x],['LAB',y,p,x,'–',x],['WIFI-STAFF',y,p,x,x,x],['WIFI-STUDENT',y,p,x,x,x],['WIFI-GUEST',y,x,x,x,x]];
+$('mx').innerHTML=X.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+const VC=[[30,'OFFICE'],[40,'LAB'],[100,'STAFF'],[110,'STUDENT'],[120,'GUEST']];
+$('vchips').innerHTML=VC.map(([v,n],i)=>`<rect x="38" y="${74+i*28}" width="154" height="22" rx="4" fill="var(--co)"/><text x="115" y="${90+i*28}" class="on" style="font-size:12px">VLAN ${v} · ${n}</text>`).join('');
+
+/* budget */
+const CAP=1500000;
+const IT=[['sfp','SFP+ 10G LR ×6 (หอประชุม, อาคาร 4, 9)',30000,90000,1],['cab','สาย LAN / DAC สำหรับ LACP',20000,40000,1],['ups','UPS: Core 3kVA + ตู้อาคาร 8 จุด',150000,180000,1],['spr','Switch สำรอง (PoE + SFP+)',50000,80000,1],['poe','PoE Switch เพิ่ม 2–3 ตัว',100000,150000,1],['lic','ต่อ License FortiGuard (ถ้าหมดปีนี้)',150000,250000,0]];
+$('items').innerHTML=IT.map(([id,n,lo,hi,on])=>`<label class="it" for="i-${id}"><input type="checkbox" id="i-${id}" ${on?'checked':''}><span>${n}</span><em>${fmt(lo/1000)}k–${fmt(hi/1000)}k</em></label>`).join('');
+const calc=()=>{
+ const sel=IT.filter(r=>$('i-'+r[0]).checked).map(r=>({n:r[1],lo:r[2],hi:r[3],m:(r[2]+r[3])/2}));
+ const a=+$('ap').value;$('apn').textContent=a+' ตัว · '+fmt(a*16000);
+ if(a)sel.push({n:'AP '+a+' จุด',lo:a*15000,hi:a*17000,m:a*16000});
+ let lo=sel.reduce((s,r)=>s+r.lo,0),hi=sel.reduce((s,r)=>s+r.hi,0),m=sel.reduce((s,r)=>s+r.m,0);
+ const c=$('ct').checked;$('ctv').textContent=fmt(m*.1);
+ if(c){sel.push({n:'สำรองเผื่อ 10%',lo:lo*.1,hi:hi*.1,m:m*.1});lo*=1.1;hi*=1.1;m*=1.1}
+ const max=Math.max(CAP,m);
+ $('tot').textContent='฿'+fmt(m);
+ $('rng').textContent='ช่วงประมาณ '+fmt(lo)+' – '+fmt(hi)+' บาท';
+ const col=i=>`color-mix(in srgb,var(--co) ${100-i*13}%,var(--bg))`;
+ $('mt').innerHTML=sel.map((r,i)=>`<i style="width:${r.m/max*100}%;background:${col(i)}" title="${r.n}"></i>`).join('')+`<span class="cap" style="left:calc(${CAP/max*100}% - 1px)"></span>`;
+ $('capl').textContent='งบ 1.5 ล้าน';
+ const d=CAP-m;
+ $('st').innerHTML=d>=0?`<span class="ok">อยู่ในงบ</span> เหลือประมาณ ${fmt(d)} บาท`:`<span class="bad">เกินงบ</span> ประมาณ ${fmt(-d)} บาท ลองลดจำนวน AP`;
+ $('lg').innerHTML=sel.map((r,i)=>`<div><i style="background:${col(i)}"></i><span>${r.n}</span><em>${fmt(r.m)}</em></div>`).join('');
+};
+document.querySelector('#budget .calc').addEventListener('input',calc);
+calc();
+
+/* copy */
+for(const b of document.querySelectorAll('.cp'))b.addEventListener('click',async()=>{const t=b.nextElementSibling.textContent;try{await navigator.clipboard.writeText(t);b.textContent='คัดลอกแล้ว'}catch(e){b.textContent='คัดลอกไม่ได้'}setTimeout(()=>b.textContent='คัดลอก',1600)});
+}
+</script>
+</body>
+</html>

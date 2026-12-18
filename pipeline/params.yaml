@@ -1,0 +1,456 @@
+# =============================================================================
+#  A2-CBS PIPELINE - CENTRAL PARAMETER FILE  (ไฟล์พารามิเตอร์กลางของทุกขั้นตอน)
+# -----------------------------------------------------------------------------
+#  * Every tunable value of every step lives HERE, not inside the .py files.
+#    (ค่าที่ปรับจูนได้ทั้งหมดอยู่ในไฟล์นี้ ไม่ฝังอยู่ในโค้ด)
+#  * Each run saves a snapshot of the values it actually used into
+#    pipeline/outputs/reports/stepXX.json  -> results are traceable/reproducible.
+#  * Override any value from the command line WITHOUT editing this file:
+#        python pipeline/run_pipeline.py --step 00 --set step00.min_free_disk_gb=5
+#  * Paths are relative to the PROJECT ROOT (the folder that contains pipeline/).
+#
+#  New sections (step01, step02a, ...) are added as each step is built.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project identity - shown on the progress page (ข้อมูลโครงการ แสดงบนหน้า Progress)
+# -----------------------------------------------------------------------------
+project:
+  name: "A2-CBS"
+  title_en: "Automated Assessment of Coral Bleaching Severity in Thai Seas Using Convolutional Neural Networks"
+  title_th: "การตรวจประเมินระดับการฟอกขาวของปะการังในทะเลไทย ด้วยโครงข่ายประสาทแบบคอนโวลูชัน"
+  target_taxon: "Acropora spp. (staghorn / table coral)"
+  workflow_doc: "A2-CBS_System_Workflow.md"   # source document this pipeline follows
+  seed: 42                                     # global random seed (reproducibility)
+
+# -----------------------------------------------------------------------------
+# Folder layout (โครงสร้างโฟลเดอร์)
+# -----------------------------------------------------------------------------
+paths:
+  data: data                                   # all datasets (not versioned)
+  models: models                               # trained weights
+  outputs: pipeline/outputs                    # everything the pipeline generates
+  reports: pipeline/outputs/reports            # one JSON report per step run
+  logs: pipeline/outputs/logs                  # one .log file per step run
+  progress_html: pipeline/progress.html        # presentation dashboard
+
+# File extensions counted as "images" by every step
+image_extensions: [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"]
+
+# -----------------------------------------------------------------------------
+# Data sources from Workflow doc, Training Step 1 (แหล่งข้อมูลตามเอกสาร)
+#   status_in_doc: what the document says ("used" / "in progress")
+# -----------------------------------------------------------------------------
+data_sources:
+  coralwatch:
+    label: "CoralWatch images"
+    path: data/raw/coralwatch
+    status_in_doc: "used"
+    required: true
+  field:
+    label: "Field survey photos (Thai seas)"
+    path: data/raw/field
+    status_in_doc: "in progress"
+    required: false
+  feedback:
+    label: "Expert-verified website feedback"
+    path: data/raw/feedback
+    status_in_doc: "in progress"
+    required: false
+
+# -----------------------------------------------------------------------------
+# Project-level targets (เป้าหมายของโครงการ) - used to flag "not enough data"
+#   min_images_per_grade / min_total_images are PLANNING TARGETS, tune them to
+#   your study design. target_holdout_accuracy comes from the workflow doc (70%).
+# -----------------------------------------------------------------------------
+targets:
+  grades: [0, 1, 2, 3, 4]
+  min_images_per_grade: 200
+  min_total_images: 1000
+  target_holdout_accuracy: 0.70
+
+# =============================================================================
+#  STEP 00 - Project setup & environment check
+# =============================================================================
+step00:
+  min_python: "3.10"            # lowest Python version allowed
+  min_free_disk_gb: 10          # warn when the drive has less free space (GB)
+  check_gpu: true               # try torch.cuda to detect a GPU (training speed)
+  create_folders: true          # create the data/ and models/ tree below
+  write_folder_notes: true      # write _README_DATA.txt explaining each folder
+
+  # Python packages. needed_from = first step that needs it.
+  # If a package needed by Step 00/01 is missing -> step fails.
+  # If a package needed only later is missing -> warning (listed as missing).
+  packages:
+    - {import: numpy,       pip: numpy,          min: "1.26", needed_from: "00"}
+    - {import: yaml,        pip: pyyaml,         min: "6.0",  needed_from: "00"}
+    - {import: cv2,         pip: opencv-python,  min: "4.9",  needed_from: "01"}
+    - {import: matplotlib,  pip: matplotlib,     min: "3.7",  needed_from: "02a"}
+    - {import: sklearn,     pip: scikit-learn,   min: "1.4",  needed_from: "03b"}
+    - {import: torch,       pip: torch,          min: "2.2",  needed_from: "04b"}
+    - {import: torchvision, pip: torchvision,    min: "0.17", needed_from: "04d"}
+    - {import: ultralytics, pip: ultralytics,    min: "8.4",  needed_from: "04b"}
+    - {import: fastapi,     pip: fastapi,        min: "0.110", needed_from: "06b"}
+    - {import: uvicorn,     pip: "uvicorn[standard]", min: "0.29", needed_from: "06b"}
+
+  # Folder tree to create. "note" is written into _README_DATA.txt so anyone
+  # who opens the folder knows exactly what to put there.
+  folders:
+    - {path: data/raw/coralwatch,              note: "Step 01 - Original CoralWatch images (.jpg/.png). Source #1 (used in the document)."}
+    - {path: data/raw/field,                   note: "Step 01 - Field survey photos from Thai seas. Source #2 (in progress). Sub-folders per site/date are fine."}
+    - {path: data/raw/feedback,                note: "Step 01 - Images exported from expert-verified website feedback. Source #3 (in progress)."}
+    - {path: data/enhancement/moderate/images,     note: "Step 02d - Underwater images, MODERATE turbidity, for the Delta-E order comparison."}
+    - {path: data/enhancement/moderate/references, note: "Step 02d - Colour-true reference for each image above (same file name), e.g. CoralWatch chart photographed in air."}
+    - {path: data/enhancement/moderate/masks,      note: "Step 02d - OPTIONAL binary masks (same stem, .png): white = pixels used for Delta-E (e.g. chart patches)."}
+    - {path: data/enhancement/severe/images,       note: "Step 02d - Underwater images, SEVERE turbidity."}
+    - {path: data/enhancement/severe/references,   note: "Step 02d - Colour-true references for the severe images (same file name)."}
+    - {path: data/enhancement/severe/masks,        note: "Step 02d - OPTIONAL masks for the severe group."}
+    - {path: data/labels,                      note: "Step 03 - labels.csv with columns: path, bleach_percent (0-100) and/or grade (0-4), annotator."}
+    - {path: data/detector/images,             note: "Step 04a - YOLO detector images (train/ val/ sub-folders)."}
+    - {path: data/detector/labels,             note: "Step 04a - YOLO .txt annotations (class cx cy w h, normalised), same stems as images."}
+    - {path: data/crops,                       note: "Step 04c - Auto-generated colony crops (written by the pipeline)."}
+    - {path: models/detector,                  note: "Step 04b - YOLO26s weights (.pt). Model 1A binary / 1B 7 growth forms."}
+    - {path: models/classifier,                note: "Step 04d - Grade classifier checkpoints (EfficientNet-B3 / VGG16) + current.json."}
+    - {path: models/sam,                       note: "Step 06 - OPTIONAL SAM ViT-B checkpoint (sam_vit_b_01ec64.pth) for the Wizard page."}
+
+# =============================================================================
+#  TOOL - Fetch CoralWatch photos + scores  (pipeline/tools/fetch_coralwatch.py)
+#  ดึงภาพปะการังและคะแนนสีจาก CoralWatch (BioCollect) -> data/raw/coralwatch
+# -----------------------------------------------------------------------------
+#  CoralWatch gives colour scores 1-6 (Coral Health Chart: 1 = white/bleached,
+#  6 = dark/healthy), NOT the A2-CBS grade G0-G4 (% of colony bleached).
+#  "thresholds" turn the AVERAGE score into a PROVISIONAL grade:
+#     avg >= 4.5 -> G0, >= 3.5 -> G1, >= 2.5 -> G2, >= 1.5 -> G3, else G4
+#  These cut-offs are a starting point; experts must confirm labels (Step 03).
+# =============================================================================
+coralwatch_fetch:
+  out: data/raw/coralwatch                 # images/ + coralwatch_observations.csv
+  labels_out: data/labels/coralwatch_provisional_labels.csv
+  countries: []                            # e.g. [Thailand]; empty = all countries
+  years: []                                # e.g. [2024, 2025]; empty = all years
+  coral_types: []                          # e.g. ["Branching corals", "Plate corals"]
+  species: null                            # substring filter, e.g. "Acropora"
+  max_surveys: null                        # limit for testing; null = all
+  thresholds: [4.5, 3.5, 2.5, 1.5]
+  survey_photos: false                     # also save whole-scene photos (no per-coral score)
+  delay: 0.5                               # seconds between requests (be polite to the server)
+  page_size: 50
+
+# ---------------------------------------------------------------------------
+# tools/fetch_external_bleached.py: bleached-coral images from public datasets
+# (Kaggle Flickr set + NOAA PIFSC patches via Hugging Face) for G3-G4 review.
+# The sources only say "bleached": grade is left EMPTY for an expert; the
+# whiteness score only sorts the list (it is NOT a grade).
+# ---------------------------------------------------------------------------
+external_bleached:
+  sources: [kaggle_flickr, noaa_pifsc]     # choose from these two
+  out: data/raw/external                   # <source>/bleached/ images
+  labels_out: data/labels/external_bleached_candidates.csv
+  v_min: 170                               # HSV V (0-255): pixel counts as "bright"
+  s_max: 60                                # HSV S (0-255): pixel counts as "unsaturated"
+  workers: 6                               # parallel downloads (NOAA = ~3,900 small files)
+
+# ---------------------------------------------------------------------------
+# tools/fetch_detector_datasets.py: public datasets -> YOLO detection sets for Model 1
+#   scheme "binary": acropora (staghorn + table) vs other_coral       (Model 1A)
+#   scheme "forms7": 7 growth forms common in Thai seas               (Model 1B)
+#   scheme "coral1": one class "coral" for pre-training the detector
+# Each source maps its own class names to "<form7>/<binary>[/<coral1>]"; use "-" to leave a
+# class out of that scheme (e.g. foliose has no form7 class but is still other_coral).
+# Classes not listed are dropped. Roboflow sources need env var ROBOFLOW_API_KEY.
+# partial: true = the source labels only SOME corals in each photo (unlabelled colonies
+# would teach the detector "background"), so it is used for forms7 only, not binary.
+# ---------------------------------------------------------------------------
+detector_datasets:
+  sources: [lini_forms, coral_life_forms, autocrop_seg, coralzzzz, coral_reef_id, coral_esl,
+            coral_generic, coral_health, lifeforms, lini_forms2, soft_hard, underwater_od,
+            genus_coral, coral_species, pseudo_forms, coralscapes]
+  # coral_det2 removed: transect photos label only 1-3 small colonies each, the rest are
+  # unlabelled (learnt as background); massive test recall on its photos was 0.04
+  # add "coralscapes" to sources to include it (5.9 GB download, Red Sea, semantic masks)
+  raw: data/raw/detector_sources            # downloaded archives / parquet, per source
+  out: data/detector                        # <scheme>/images|labels/<split>/ + data.yaml
+  forms7: [staghorn, table, brain, massive, mushroom, fan, soft]
+  binary: [acropora, other_coral]
+  coral1: [coral]                           # every colony as one class: detector pre-training
+  dedupe_copies: true                       # one copy per original photo (Roboflow "_jpg.rf.<hash>" copies)
+  val_frac: 0.15                            # used only when a source has no split of its own
+  test_frac: 0.15
+  seed: 42
+  coralscapes_min_area: 0.002               # blobs smaller than this fraction of the image are dropped
+  coralscapes_max_images: null              # e.g. 300 for a quick test
+  coralscapes_complete_only: true           # a photo enters forms7 only if ALL its coral blobs have a form
+  roboflow:
+    lini_forms:
+      project: lini-foundation/lini-coral-forms-3.0      # bbox, Bali, CC BY 4.0
+      version: null                                      # null = latest
+      partial: false
+      map: {branching: staghorn/acropora, tabulate: table/acropora, massive: massive/other_coral,
+            submassive: massive/other_coral, mushroom: mushroom/other_coral,
+            foliose: -/other_coral, encrusting: -/other_coral}
+    coral_life_forms:
+      project: computer-vision-xiyu1/coral-life-forms-detection   # bbox, CC BY 4.0
+      version: null
+      partial: false
+      map: {branching: staghorn/acropora, tabulate: table/acropora, massive: massive/other_coral,
+            submassive: massive/other_coral, mushroom: mushroom/other_coral,
+            foliose: -/other_coral, encrusting: -/other_coral}
+    autocrop_seg:
+      project: autocrop-gju4b/coralsegmentation-yhewz      # instance seg -> bbox, CC BY 4.0
+      version: null
+      partial: false
+      map: {acropora-branching: staghorn/acropora, acropora-tabulate: table/acropora,
+            non-acropora-branching: staghorn/other_coral, massive: massive/other_coral,
+            submassive: massive/other_coral, mushroom: mushroom/other_coral,
+            foliose: -/other_coral, encrusting: -/other_coral}
+    coralzzzz:
+      project: coralzzzz/coral-p5ysk                       # instance seg -> bbox, CC BY 4.0
+      version: null
+      partial: false
+      map: {branching: staghorn/acropora, tabular: table/acropora, massive: massive/other_coral,
+            soft coral: soft/other_coral, solitary: mushroom/other_coral,
+            foliose: -/other_coral, encrusting: -/other_coral, hard coral: -/other_coral}
+    coral_reef_id:
+      project: sushmanjali-bommisetty/coral-reef-identification   # bbox, mostly Caribbean species
+      version: null
+      partial: true
+      map: {goniastrea-goniastrea pectinata: brain/other_coral, lobophyllia: brain/other_coral,
+            meandrina meandrites: brain/other_coral, favites-favites vasta: massive/other_coral,
+            montastraea: massive/other_coral, porites-porites pukoensis: massive/other_coral,
+            gorgonian-purple plexaura: fan/other_coral}
+    coral_esl:
+      project: sri-sairam-engineering-college/coral_esl     # bbox, gorgonians only
+      version: null
+      partial: true
+      map: {6- gorgonian -purple plexaura-: fan/other_coral}
+    lifeforms:
+      project: coralformsdetector/lifeforms                  # bbox, ~650 images, CC BY 4.0
+      version: null
+      partial: false
+      map: {branchingcoral: staghorn/acropora, tabulatecoral: table/acropora,
+            massivecoral: massive/other_coral, mushroomcoral: mushroom/other_coral,
+            foliosecoral: -/other_coral}
+    lini_forms2:
+      project: lini-foundation/lini-coral-forms-2.0          # SEMANTIC masks, ~375 images, Public Domain
+      version: null
+      partial: false
+      format: mask              # Roboflow "Semantic Segmentation Masks" export; blobs -> boxes
+      min_area: 0.002           # blobs smaller than this fraction of the image are dropped
+      map: {branching: staghorn/acropora, tabulate: table/acropora, massive: massive/other_coral,
+            submassive: massive/other_coral, mushroom: mushroom/other_coral,
+            foliose: -/other_coral, encrushting: -/other_coral, encrusting: -/other_coral}
+    soft_hard:
+      project: test-89riw/coral-wetzi                        # instance seg -> bbox, 752 images, CC BY 4.0
+      version: 2                                             # stretched to 640x640, train split only
+      partial: false
+      complete_only: true       # forms7/binary get only photos whose corals are ALL soft coral
+      map: {soft_coral: soft/other_coral, hard_coral: -/-/coral}
+    underwater_od:
+      project: prasadmlenthusiast/underwater-object-detection-s3er4   # bbox, 2.9k images, CC BY 4.0
+      version: 2
+      partial: false
+      complete_only: true       # binary gets every photo; forms7 only photos with soft coral alone
+      map: {soft coral: soft/other_coral, acropora: -/acropora, non-acropora: -/other_coral,
+            dead coral: -/-/-}                               # fish, rock, algae, sponge ... are ignored
+    pseudo_forms:               # written by prelabel_forms.py: AI pre-labels, train split only
+      project: local
+      partial: false
+      map: {staghorn: staghorn/-/-, table: table/-/-, brain: brain/-/-, massive: massive/-/-,
+            mushroom: mushroom/-/-, fan: fan/-/-, soft: soft/-/-}   # forms7 only: photos already in binary/coral1
+    # Sources below were copied (hardlinked) from the old project
+    # Desktop/A2-CBS/datasets/coral_yolo26_two_models/_src; genus -> form follows its build script.
+    genus_coral:
+      project: pts-wmklc/genus_coral                         # bbox, 23 genera, Indo-Pacific, CC BY 4.0
+      version: 1
+      partial: false
+      complete_only: true       # Acropora etc. have no form: those photos skip forms7
+      resplit: true             # export has a train split only
+      map: {platygyra: brain/other_coral, leptoria: brain/other_coral, lobophyllia: brain/other_coral,
+            goniastrea: brain/other_coral, porites: massive/other_coral, favia: massive/other_coral,
+            favites: massive/other_coral, astrea: massive/other_coral, astreopora: massive/other_coral,
+            diploastrea: massive/other_coral, galaxea: massive/other_coral,
+            gardineroseris: massive/other_coral, fungia: mushroom/other_coral,
+            sarcophyton: soft/other_coral, acropora: -/acropora, isopora: -/other_coral,
+            montipora: -/other_coral, pavona: -/other_coral, pocillopora: -/other_coral,
+            stylophora: -/other_coral, turbinaria: -/other_coral, echinopora: -/other_coral,
+            corals: -/-/coral}
+    coral_det2:
+      project: projetcorail/coral-detection-2-obtsk          # bbox, 42 genera, Indo-Pacific, CC BY 4.0
+      version: 4
+      partial: false
+      complete_only: true
+      resplit: true             # export has a test split only
+      map: {platygyra: brain/other_coral, leptoria: brain/other_coral, lobophyllia: brain/other_coral,
+            goniastrea: brain/other_coral, coelastrea: brain/other_coral,
+            porites: massive/other_coral, galaxea: massive/other_coral, dipsastrea: massive/other_coral,
+            favites: massive/other_coral, astrea: massive/other_coral, astreopora: massive/other_coral,
+            acanthastrea: massive/other_coral, aanthastrea: massive/other_coral,
+            diploastrea: massive/other_coral, gardinoseris: massive/other_coral,
+            cyphastrea: massive/other_coral, leptastrea: massive/other_coral,
+            fungia: mushroom/other_coral, lithophyllon: mushroom/other_coral,
+            acropora: -/acropora, isopora: -/other_coral, isoproa: -/other_coral,
+            caulastrea: -/other_coral, coeloseris: -/other_coral, echinophyllia: -/other_coral,
+            echinopora: -/other_coral, echinopra: -/other_coral, hydnophora: -/other_coral,
+            leptoseris: -/other_coral, merulina: -/other_coral, millepora: -/other_coral,
+            montipora: -/other_coral, pachyseris: -/other_coral, pchyseris: -/other_coral,
+            pavona: -/other_coral, pectinia: -/other_coral, pocillopora: -/other_coral,
+            psammocora: -/other_coral, seriatopora: -/other_coral, stylophora: -/other_coral,
+            turbinaria: -/other_coral, unknown: -/-/coral}
+    coral_species:
+      project: dark-blue2/coral-species                      # bbox, 11 species, CARIBBEAN, CC BY 4.0
+      version: 3
+      partial: false
+      complete_only: true
+      map: {acropora_cervicornis: staghorn/acropora, acropora_palmata: table/acropora,   # elkhorn ~ table
+            colpophyllia_natans: brain/other_coral, diploria_strigosa: brain/other_coral,
+            meandrina_meandrites: brain/other_coral, montastraea_cavernosa: massive/other_coral,
+            siderastrea_siderea: massive/other_coral, gorgonians: fan/other_coral,
+            millepora_alcicornis: -/other_coral, montipora_spp: -/other_coral,
+            palythoas_palythoa: -/-/-}                       # zoanthid, not a coral
+    # Sources below were downloaded by hand from the Roboflow website (zip in `raw`).
+    coral_generic:
+      project: coral-hdkpp/coral-zxygq                       # bbox, 1 class, ~10.8k images, CC BY 4.0
+      version: 1
+      partial: false
+      map: {coral: -/-/coral}                                # coral1 scheme only
+    coral_health:
+      project: for-work-bu6kl/coral-vwaqq                    # bbox, health state, ~936 images, CC BY 4.0
+      version: 2
+      partial: false
+      map: {bleach: -/-/coral, dead: -/-/coral, healthy: -/-/coral, stress: -/-/coral}
+      crop_to: data/crops/roboflow_health                    # also save each box as <split>/<class>/*.jpg for Model 2
+      crop_pad: 0.1                                          # enlarge each box by 10% before cropping
+  coralscapes_map:                          # Coralscapes class id -> form7/binary (alive + bleached)
+    25: staghorn/acropora                   # acropora alive
+    19: staghorn/acropora                   # branching bleached (incl. bleached tables)
+    28: table/acropora                      # table acropora alive
+    22: staghorn/other_coral                # branching alive, non-Acropora
+    31: staghorn/other_coral                # pocillopora alive
+    34: staghorn/other_coral                # stylophora alive
+    17: massive/other_coral                 # massive/meandering alive
+    16: massive/other_coral                 # massive/meandering bleached
+    36: brain/other_coral                   # meandering alive
+    33: brain/other_coral                   # meandering bleached
+    6: -/other_coral                        # other coral alive (incl. soft, encrusting)
+    4: -/other_coral                        # other coral bleached
+    21: -/other_coral                       # millepora (fire coral): no growth form here
+    27: -/other_coral                       # turbinaria: no growth form here
+
+prelabel_forms:                             # pipeline/tools/prelabel_forms.py
+  sources: null                             # null = detector_datasets.sources (partial ones skipped)
+  splits: [train]                           # val/test stay human-labelled
+  out_source: pseudo_forms                  # -> detector_datasets.raw/pseudo_forms
+  csv: data/labels/forms7_prelabel.csv
+  review_dir: data/review/forms7_prelabel
+  exclude_sources: [coral_generic, coral_health]   # pre-augmented / stretched, noisy labels
+  not_forms7: [foliose, foliosecoral, encrusting, encrushting, montipora, montipora_spp,
+               millepora, millepora_alcicornis, pavona, turbinaria, pachyseris, pchyseris,
+               leptoseris, merulina, pectinia, echinophyllia, echinopora, echinopra]
+                                            # raw classes that are none of the 7 forms: photo skipped
+  use_auto: false                           # true = boxes both models agree on count without review
+                                            # (spot check: many wrong, incl. museum skeleton photos)
+  device: 0                                 # GPU id, or cpu
+  batch: 32
+  # model 1: old 7-class YOLO26s (Desktop/A2-CBS runs/.../model1_morph7_70e/weights/best.pt)
+  yolo_model: models/detector/morph7_old_best.pt
+  yolo_classes: {Staghorn: staghorn, Brain: brain, Massive: massive, Fan_Gorgonian: fan,
+                 Mushroom: mushroom, Table: table, Soft_Coral: soft}
+  imgsz: 640
+  yolo_conf: 0.05                           # keep weak detections; yolo_min decides
+  iou_match: 0.5                            # YOLO box must overlap ours this much
+  yolo_min: 0.6
+  # model 2: BioCLIP zero-shot on the crop
+  clip_model: hf-hub:imageomics/bioclip
+  clip_min: 0.5
+  crop_pad: 0.1
+  min_px: 24                                # smaller crops are not scored (-> review)
+  prompts:
+    staghorn: [a photo of staghorn coral with branches like antlers, a photo of branching Acropora coral]
+    table: [a photo of table coral with a flat plate-like top, a photo of tabular Acropora coral]
+    brain: [a photo of brain coral with meandering grooves and ridges, a photo of Platygyra brain coral]
+    massive: [a photo of a massive boulder coral colony, a photo of a rounded Porites boulder coral]
+    mushroom: [a photo of a solitary mushroom coral, a photo of Fungia mushroom coral]
+    fan: [a photo of a sea fan gorgonian, a photo of a fan-shaped gorgonian with a fine mesh]
+    soft: [a photo of a soft coral colony, a photo of Sarcophyton leather soft coral]
+
+curate_forms7:                              # pipeline/tools/curate_forms7.py
+  in: data/detector/forms7
+  out: data/detector/forms7_curated
+  seed: 42
+  device: 0
+  # 1) one copy per original photo (all classes), each original in one split
+  dedupe: true
+  #    real underwater photos only, for photos holding these classes
+  real_only_for: [massive, brain]
+  max_black: 0.02                           # pure-black area: cutout squares, rotation corners, specimens
+  min_saturation: 30                        # mean HSV saturation (0-255): below = grey skeleton photo
+  # 2) about this many PHOTOS per class (split in the current train/val/test ratio)
+  cap: {massive: 1300, brain: 1300}
+  # 3) soft coral from the old project (deduplicated; augmented in train with augment_to)
+  soft:
+    old_dataset: C:/Users/Administrator/Desktop/A2-CBS/datasets/coral_yolo26_two_models/model1_morph7
+    old_soft_class: Soft_Coral
+    old_class_map: {Staghorn: staghorn, Brain: brain, Massive: massive, Fan_Gorgonian: fan,
+                    Mushroom: mushroom, Table: table, Soft_Coral: soft}
+  # 2a) new train/val/test split per photo (stratified by the photo's rarest class); null = keep
+  split_ratio: {train: 0.70, val: 0.15, test: 0.15}
+  # 2b) at least this many photos of a class in val/test (moved from train, before augmenting)
+  eval_min: {fan: {val: 5, test: 5}}
+  # 4) augment rare classes in train up to this many photos (the old project's fan photos are
+  #    the same 36 originals already in forms7, so they are augmented instead)
+  augment_to: {soft: 300, fan: 200}
+
+train_detector:                             # pipeline/tools/train_detector.py
+  data: data/detector/forms7_curated/data.yaml
+  model: models/detector/yolo26s.pt         # COCO-pretrained YOLO26s (copied from Desktop/A2-CBS)
+  name: forms7_yolo26s                      # run folder: models/detector/runs/<name>
+  best_to: models/detector/forms7_yolo26s_best.pt
+  device: 0
+  epochs: 100
+  patience: 30                              # stop if val mAP50-95 does not improve for this long
+  imgsz: 640
+  batch: 16
+  workers: 4
+  seed: 42
+  cos_lr: true
+  close_mosaic: 10
+  # on-the-fly augmentation (soft/fan already have stored copies, so keep it moderate)
+  degrees: 15
+  flipud: 0.5
+  fliplr: 0.5
+  scale: 0.5
+  mosaic: 1.0
+  mixup: 0.1
+  hsv_h: 0.015
+  hsv_s: 0.5
+  hsv_v: 0.4
+
+# =============================================================================
+#  ENHANCEMENT SYSTEM - DCP -> CLAHE -> WP99
+#  (pipeline/common/enhancement.py + pipeline/tools/enhance.py)
+#  ปรับปรุงคุณภาพภาพใต้น้ำตามลำดับ: DCP (ลดหมอก) -> CLAHE (เพิ่มคอนทราสต์) -> WP99 (แก้สีเพี้ยน)
+# =============================================================================
+enhancement:
+  order: [dcp, clahe, wp99]
+  dcp:
+    patch_size: 15               # erosion window size for dark channel (pixels)
+    omega: 0.95                  # haze removal strength (0-1)
+    t0: 0.10                     # minimum transmission floor (prevents noise blow-up)
+    top_percent: 0.001           # brightest fraction of dark channel used for atmospheric light
+    guided_radius: 15            # guided-filter radius for transmission refinement
+    guided_eps: 0.001            # guided-filter regularization epsilon
+  clahe:
+    clip_limit: 2.0              # contrast limiting threshold on CIELAB L* channel
+    tile_grid: 8                 # tile grid size (tile_grid x tile_grid)
+  wp99:
+    percentile: 99.0             # White Patch 99th percentile per RGB channel (WP99)
+    max_gain: null               # optional upper bound on per-channel gain (null = standard WP99)
+  io:
+    out: data/processed/enhanced # default output directory for batch runs
+    suffix: ""                   # optional filename suffix (e.g. "_enh")
+    ext: null                    # force output extension (e.g. ".png"); null = keep input ext
+    jpeg_quality: 95             # JPEG quality (1-100) when saving .jpg/.jpeg
+    comparison_max_width: 640    # max width (px) per panel in comparison strip (0 = no resize)
+    workers: 4                   # parallel worker threads for batch processing
+
